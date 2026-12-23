@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.http.*
 import jakarta.validation.*
 import com.playlistproject.playlist.dto.AddTrackRequest
+import com.playlistproject.playlist.dto.ReorderTracksRequest
+import com.playlistproject.playlist.dto.UpdatePlaylistRequest
 
 @RestController
 @RequestMapping("/api/playlists")
@@ -45,8 +47,23 @@ class PlaylistController(private val playlistService: PlaylistService) {
     fun addTrackToPlaylist(@PathVariable playlistId: String, @RequestBody @Valid request: AddTrackRequest): Playlist {
         return playlistService.addTrackToPlaylist(playlistId, request.trackId)
     }
+    @PutMapping("/{playlistId}/tracks/order")
+    fun reorderTracks(@PathVariable playlistId: String, @RequestBody @Valid request: ReorderTracksRequest): Playlist {
+        return playlistService.reorderTracksInPlaylist(playlistId, request.trackIds)
+    }
     @DeleteMapping("/{playlistId}/tracks/{trackId}")
     fun removeTrackFromPlaylist(@PathVariable playlistId: String, @PathVariable trackId: String): Playlist {
         return playlistService.removeTrackFromPlaylist(playlistId, trackId)
+    }
+    @PatchMapping("/{playlistId}")
+    fun updatePlaylistMetadata(
+        @PathVariable playlistId: String,
+        @RequestBody @Valid request: UpdatePlaylistRequest
+    ): Playlist {
+        return playlistService.updatePlaylistMetadata(
+            playlistId,
+            request.name,
+            request.description
+        )
     }
 }
