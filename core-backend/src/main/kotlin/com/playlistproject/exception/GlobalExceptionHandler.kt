@@ -6,6 +6,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.dao.DuplicateKeyException
+import org.springframework.security.authentication.BadCredentialsException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -19,12 +20,20 @@ class GlobalExceptionHandler {
         return errors
     }
     @ResponseStatus(HttpStatus.CONFLICT)
-@ExceptionHandler(DuplicateKeyException::class)
-fun handleDuplicateKeyException(ex: DuplicateKeyException): Map<String, String> {
-    return mapOf(
-        "error" to "Duplicate key error",
-        "message" to "A record with the same unique key already exists."
-    )
-}
+    @ExceptionHandler(DuplicateKeyException::class)
+    fun handleDuplicateKeyException(ex: DuplicateKeyException): Map<String, String> {
+        return mapOf(
+            "error" to "Duplicate key error",
+            "message" to "A record with the same unique key already exists."
+        )
+    }
+    @ExceptionHandler(BadCredentialsException::class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    fun handleBadCredentials():Map<String, String> {
+        return mapOf(
+            "error" to "Unauthorized",
+            "message" to "Invalid email or password"
+        )
+    }
 
 }

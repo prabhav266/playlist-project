@@ -1,0 +1,13 @@
+warning: in the working copy of 'core-backend/build.gradle.kts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'core-backend/src/main/resources/application.properties', LF will be replaced by CRLF the next time Git touches it
+ core-backend/build.gradle.kts                      |   6 [32m+[m
+ .../com/playlistproject/config/SecurityConfig.kt   |  69 [32m+++++++++[m[31m-[m
+ .../exception/GlobalExceptionHandler.kt            |  23 [32m+++[m[31m-[m
+ .../playlist/controller/PlaylistController.kt      | 132 [32m++++++++++++++[m[31m----[m
+ .../com/playlistproject/playlist/model/Playlist.kt |   5 [32m+[m[31m-[m
+ .../playlist/repository/PlaylistRepository.kt      |   9 [32m+[m[31m-[m
+ .../playlist/service/PlaylistService.kt            | 151 [32m++++++++++++++[m[31m-------[m
+ .../playlist/service/TrackService.kt               |  13 [32m+[m[31m-[m
+ .../src/main/resources/application.properties      |  19 [32m++[m[31m-[m
+ docker-compose.yml                                 |  10 [32m+[m[31m-[m
+ 10 files changed, 340 insertions(+), 97 deletions(-)

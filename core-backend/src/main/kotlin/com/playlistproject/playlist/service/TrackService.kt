@@ -5,6 +5,14 @@ import com.playlistproject.playlist.repository.TrackRepository
 import org.springframework.stereotype.Service
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.data.mongodb.core.MongoTemplate
+import java.util.*
+import org.springframework.data.mongodb.core.FindAndModifyOptions
+import org.springframework.data.mongodb.core.query.Criteria
+import org.springframework.data.mongodb.core.query.Query
+import org.springframework.data.mongodb.core.query.Update
+import java.time.Instant
+import java.util.UUID
 
 @Service
 class TrackService(private val trackRepository: TrackRepository){
@@ -22,4 +30,7 @@ class TrackService(private val trackRepository: TrackRepository){
     fun deleteTrackById(id: String){
         trackRepository.deleteById(id)
     }
+    
 } 
+
+

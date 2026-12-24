@@ -8,81 +8,130 @@ import org.springframework.stereotype.Service
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
+import java.util.UUID
+import org.springframework.data.mongodb.core.MongoTemplate
+import org.springframework.data.mongodb.core.FindAndModifyOptions
+import org.springframework.data.mongodb.core.query.Criteria
+import org.springframework.data.mongodb.core.query.Query
+import org.springframework.data.mongodb.core.query.Update
+import com.playlistproject.playlist.repository.PlaylistAtomicUpdater
 
 @Service
 class PlaylistService(
     private val playlistRepository: PlaylistRepository,
-    private val trackRepository: TrackRepository
+    private val trackRepository: TrackRepository,
+    private val playlistAtomicUpdater: PlaylistAtomicUpdater
 ) {
-    fun createPlaylist(playlist: Playlist): Playlist {
+    fun createPlaylist(playlist: Playlist, ownerId: String): Playlist {
         for (trackId in playlist.trackIds) {
             if (!trackRepository.existsById(trackId)) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Track with ID $trackId does not exist")
+                throw ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Track with ID $trackId does not exist"
+                )
             }
         }
-        return playlistRepository.insert(playlist)
+
+        val ownedPlaylist = playlist.copy(ownerId = ownerId)
+
+        return playlistRepository.insert(ownedPlaylist)
     }
-    fun getPlaylistById(id: String): Playlist {
-        return playlistRepository.findById(id).orElseThrow { 
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Playlist not found") 
-        }
+    fun getPlaylistById(id: String, ownerId: String): Playlist {
+        return playlistRepository.findByIdAndOwnerId(id, ownerId)
+            ?: throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Playlist not found"
+            )
     }
-    fun getAllPlaylists(): List<Playlist> {
-        return playlistRepository.findAll()
+    fun getAllPlaylists(ownerId: String): List<Playlist> {
+        return playlistRepository.findAllByOwnerId(ownerId)
     }
-    fun deletePlaylistById(id: String) {
-        getPlaylistById(id) // Ensure the playlist exists before attempting to delete
-        playlistRepository.deleteById(id)
+    fun deletePlaylistById(id: String, ownerId: String) {
+        playlistRepository.deleteByIdAndOwnerId(id, ownerId).takeIf { it > 0 }
+            ?: throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Playlist not found"
+            )
+        
     }
-    fun addTrackToPlaylist(playlistId: String, trackId: String): Playlist {
-        val playlist = getPlaylistById(playlistId)
+    fun addTrackToPlaylist(playlistId: String, trackId: String, ownerId: String): Playlist {
+        val playlist = getPlaylistById(playlistId, ownerId)
         if (!trackRepository.existsById(trackId)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Track with ID $trackId does not exist")
         }
-        val updatedPlaylist = playlist.copy(
-            trackIds = playlist.trackIds + trackId,
-            updatedAt = Instant.now()   
-        )
-        return playlistRepository.save(updatedPlaylist)
+        val update = Update()
+            .set("trackIds", playlist.trackIds + trackId)
+
+        return playlistAtomicUpdater.atomicUpdate(playlist, update)
     }
-    fun removeTrackFromPlaylist(playlistId: String, trackId: String): Playlist {
-        val playlist = getPlaylistById(playlistId)
+    fun removeTrackFromPlaylist(
+        playlistId: String,
+        trackId: String,
+        ownerId: String
+    ): Playlist {
+
+        val playlist = getPlaylistById(playlistId, ownerId)
+
         if (!playlist.trackIds.contains(trackId)) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Track with ID $trackId is not in the playlist")
+            throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Track with ID $trackId is not in the playlist"
+            )
         }
-        val updatedPlaylist = playlist.copy(
-            trackIds = playlist.trackIds - trackId,
-            updatedAt = Instant.now()   
-        )
-        return playlistRepository.save(updatedPlaylist)
+
+        val update = Update()
+            .set("trackIds", playlist.trackIds - trackId)
+
+        return playlistAtomicUpdater.atomicUpdate(playlist, update)
     }
-    fun reorderTracksInPlaylist(playlistId: String, newOrder: List<String>): Playlist {
-        val playlist = getPlaylistById(playlistId)
-        val originalCounts = playlist.trackIds.groupingBy { it }.eachCount()
-        val newCounts = newOrder.groupingBy { it }.eachCount()
-        if (originalCounts != newCounts) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "New order must contain the same tracks as the current playlist")
-        }
-        val updatedPlaylist = playlist.copy(
-            trackIds = newOrder,
-            updatedAt = Instant.now()   
+    fun reorderTracksInPlaylist(
+    playlistId: String,
+    newOrder: List<String>,
+    ownerId: String
+): Playlist {
+
+    val playlist = getPlaylistById(playlistId, ownerId)
+
+    val originalCounts = playlist.trackIds.groupingBy { it }.eachCount()
+    val newCounts = newOrder.groupingBy { it }.eachCount()
+
+    if (originalCounts != newCounts) {
+        throw ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "New order must contain the same tracks as the current playlist"
         )
-        return playlistRepository.save(updatedPlaylist)
     }
 
-    fun updatePlaylistMetadata(playlistId: String, name: String?, description: String?): Playlist {
-        val playlist = getPlaylistById(playlistId)
-        name?.let {
-            if (it.isBlank()) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Playlist name cannot be blank")
-            }
+    val update = Update()
+        .set("trackIds", newOrder)
+
+    return playlistAtomicUpdater.atomicUpdate(playlist, update)
+}
+
+    fun updatePlaylistMetadata(
+    playlistId: String,
+    name: String?,
+    description: String?,
+    ownerId: String
+): Playlist {
+
+    val playlist = getPlaylistById(playlistId, ownerId)
+
+    name?.let {
+        if (it.isBlank()) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Playlist name cannot be blank"
+            )
         }
-        val updatedPlaylist = playlist.copy(
-            name = name ?: playlist.name,
-            description = description ?: playlist.description,
-            updatedAt = Instant.now()   
-        )
-        return playlistRepository.save(updatedPlaylist)
     }
+
+    val update = Update()
+        .set("name", name ?: playlist.name)
+        .set("description", description ?: playlist.description)
+
+    return playlistAtomicUpdater.atomicUpdate(playlist, update)
+}
+   
 
 }
